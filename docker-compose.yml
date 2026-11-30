@@ -1,11 +1,6 @@
-x-streamlink-build: &streamlink-build
-  context: .
-  dockerfile: Dockerfile
-
 services:
   streamlink-twitch:
-    image: ghcr.io/56k-modem/streamkeep:${STACK_VERSION:-latest}
-    build: *streamlink-build
+    image: ghcr.io/56k-modem/streamkeep:YYYY.MM.DD.N
     container_name: streamlink-twitch
     command: ["/bin/bash","./streamlinkcmd-twitch.sh"]
     healthcheck:
@@ -29,8 +24,7 @@ services:
         max-size: "100m"
         max-file: "5"
   streamlink-kick:
-    image: ghcr.io/56k-modem/streamkeep:${STACK_VERSION:-latest}
-    build: *streamlink-build
+    image: ghcr.io/56k-modem/streamkeep:YYYY.MM.DD.N
     container_name: streamlink-kick
     command: ["/bin/bash","./streamlinkcmd-kick.sh"]
     healthcheck:
@@ -54,8 +48,7 @@ services:
         max-file: "5"
   streamlink-test:
     profiles: ["testing"]
-    image: ghcr.io/56k-modem/streamkeep:${STACK_VERSION:-latest}
-    build: *streamlink-build
+    image: ghcr.io/56k-modem/streamkeep:YYYY.MM.DD.N
     container_name: streamlink-test
     command: ["/bin/bash","./streamlinkcmd-test.sh"]
     stdin_open: true
@@ -73,10 +66,7 @@ services:
         max-size: "100m"
         max-file: "5"
   contact-sheets:
-    image: ghcr.io/56k-modem/contact-sheets:${STACK_VERSION:-latest}
-    build:
-      context: ./caddy
-      dockerfile: Dockerfile
+    image: ghcr.io/56k-modem/contact-sheets:YYYY.MM.DD.N
     container_name: contact-sheets
     ports:
       - "8084:80"
@@ -91,10 +81,7 @@ services:
         max-size: "100m"
         max-file: "5"
   vcsi:
-    image: ghcr.io/56k-modem/vcsi:${STACK_VERSION:-latest}
-    build:
-      context: ./vcsi
-      dockerfile: Dockerfile
+    image: ghcr.io/56k-modem/vcsi:YYYY.MM.DD.N
     container_name: vcsi
     command: ["--stay-alive"]
     environment:
@@ -110,10 +97,7 @@ services:
         max-size: "100m"
         max-file: "5"
   vcsi-trigger:
-    image: ghcr.io/56k-modem/postproc-trigger:${STACK_VERSION:-latest}
-    build:
-      context: ./postproc-trigger
-      dockerfile: Dockerfile
+    image: ghcr.io/56k-modem/postproc-trigger:YYYY.MM.DD.N
     container_name: vcsi-trigger
     restart: unless-stopped
     volumes:
