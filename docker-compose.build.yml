@@ -1,0 +1,34 @@
+x-streamlink-build: &streamlink-build
+  context: .
+  dockerfile: Dockerfile
+
+services:
+  streamlink-twitch:
+    image: streamkeep-local:dev
+    build: *streamlink-build
+
+  streamlink-kick:
+    image: streamkeep-local:dev
+    build: *streamlink-build
+
+  streamlink-test:
+    image: streamkeep-local:dev
+    build: *streamlink-build
+
+  contact-sheets:
+    image: contact-sheets-local:dev
+    build:
+      context: ./caddy
+      dockerfile: Dockerfile
+
+  vcsi:
+    image: vcsi-local:dev
+    build:
+      context: ./vcsi
+      dockerfile: Dockerfile
+
+  vcsi-trigger:
+    image: postproc-trigger-local:dev
+    build:
+      context: ./postproc-trigger
+      dockerfile: Dockerfile

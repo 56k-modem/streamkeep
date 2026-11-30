@@ -123,43 +123,16 @@ docker compose up -d
 
 ### Versioning and Releases
 
-Releases use calendar versions in `YYYY.MM.DD` format. Each release publishes the
-same version of all four container images so the stack can be upgraded or rolled
-back as a unit.
+Releases use calendar versions in `YYYY.MM.DD.N` format. Each release publishes the same version of all four container images.
 
-By default, Compose uses the moving `latest` image tags. To pin a deployment to a
-release, set `STACK_VERSION` in `.env`:
+The Docker Compose configuration uses explicitly pinned image versions to ensure reproducible deployments and compatibility with container update management tools.
 
-```env
-STACK_VERSION=2026.08.07
-```
-
-Pull and apply the selected version with:
+To manually upgrade or roll back, change all image tags in `docker-compose.yml` to the desired release version, then run:
 
 ```bash
 docker compose pull
 docker compose up -d
 ```
-
-To upgrade or roll back, change `STACK_VERSION` to another published release and
-run the same two commands. Remove the setting, or set it to `latest`, to resume
-tracking the latest images.
-
-#### Publishing a Release
-
-Only one release can be published per calendar day. From an up-to-date `master`
-branch, create and push an annotated tag:
-
-```bash
-VERSION="$(date +%Y.%m.%d)"
-git tag -a "$VERSION" -m "$VERSION"
-git push origin "$VERSION"
-```
-
-The release workflow validates the tag and Compose configuration, checks the
-shell scripts, builds and publishes every image with both the calendar version
-and `latest` tags, and then creates the GitHub release with generated notes. A
-GitHub release is not created if validation or any image build fails.
 
 ### Manual Operations
 
@@ -171,21 +144,21 @@ Manually trigger contact sheet generation (with full rescan):
 
 ### Building Images
 
-Images are hosted on GitHub Container Registry and rebuilt automatically on push via GitHub Actions. The server only needs `docker-compose.yml`, `.env`, and the mapped data volumes. To build locally:
+Production deployments use prebuilt images published to GitHub Container Registry (GHCR).
+
+Local development and image building are supported through a separate Docker Compose configuration:
 
 ```bash
-# Streamkeep recorder image
-docker build -t streamkeep .
-
-# vcsi post-processor image
-docker build -t vcsi ./vcsi
-
-# Contact-sheet web image
-docker build -t contact-sheets ./caddy
-
-# Post-processing trigger image
-docker build -t postproc-trigger ./postproc-trigger
+docker compose -f docker-compose.yml -f docker-compose.build.yml build
 ```
+
+To build and start the development stack:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+Locally built images use separate development tags.
 
 ## Recording Notifications
 
