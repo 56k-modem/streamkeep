@@ -133,6 +133,21 @@ docker compose pull
 docker compose up -d
 ```
 
+#### Release retention
+
+Every Sunday at 05:17 UTC, **Clean up releases** removes expired GitHub releases, their Git tags, and matching GHCR image versions across all four packages. Age comes from the UTC date in the version. Within each range, the newest version in each period survives.
+
+| Age in days | Versions kept |
+| --- | --- |
+| 0–29 | All |
+| 30–89 | One per ISO week |
+| 90–364 | One per calendar month |
+| 365 and older | One per calendar year |
+
+**An expired pin may stop working on a fresh pull.** Before cleanup, upgrade all four pins together or add versions to the GitHub Actions repository variable `PROTECTED_RELEASES` (comma- or whitespace-separated). The latest release, drafts, prereleases, immutable releases, and nonstandard versions are excluded. Standalone Git tags, untagged images, and image versions with any tag outside the deletion list (including `latest`) are preserved.
+
+Manual runs default to a dry run. Review the job summary before deselecting `dry_run` to apply immediately. Scheduled runs apply automatically. The repository needs admin access to all four linked GHCR packages for its workflow token to delete versions. Deletions across packages are sequential. If a run fails, check the logs for partial cleanup before retrying.
+
 ### Manual Operations
 
 Manually trigger contact sheet generation (with full rescan):
