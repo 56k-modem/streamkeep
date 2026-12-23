@@ -1,6 +1,6 @@
 #!/bin/bash
 
-source "$(dirname "${BASH_SOURCE[0]}")/gotify-notify.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/victorialogs-notify.sh"
 
 echo "*** Container starting"
 RID=$(cat /proc/sys/kernel/random/uuid)
@@ -13,9 +13,7 @@ exec {log_fd}> >(
         printf '%s\n' "$line" >&2
         if [[ "$line" == *"Opening stream"* && -z "$notification_pid" ]]; then
             touch "${RECORDING}.recording"
-            gotify_notify \
-                "Twitch recording started" \
-                "Started recording paymoneywubby on Twitch (recording ID: ${RID})." &
+            victorialogs_notify "twitch" "recording_started" "${RID}" "Twitch recording started" &
             notification_pid=$!
         fi
     done
@@ -31,7 +29,5 @@ wait "$log_pid"
 
 rm -f "${RECORDING}.recording"
 if [[ -s "${RECORDING}.mp4" ]] && mv "${RECORDING}.mp4" "$FINAL_VOD"; then
-    gotify_notify \
-        "Twitch recording finished" \
-        "Finished recording paymoneywubby on Twitch (recording ID: ${RID})."
+    victorialogs_notify "twitch" "recording_finished" "${RID}" "Twitch recording finished"
 fi
