@@ -145,8 +145,22 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
+          PREVIOUS="$(gh release list --repo "$GITHUB_REPOSITORY" \
+              --exclude-drafts --exclude-pre-releases --limit 1 \
+              --json tagName --jq '.[0].tagName // empty')"
+
+          NOTES=(--generate-notes)
+          if [[ -n "$PREVIOUS" ]]; then
+              STATUS="$(gh api "repos/$GITHUB_REPOSITORY/compare/$PREVIOUS...$VERSION" --jq .status)"
+              if [[ "$STATUS" == "identical" ]]; then
+                  NOTES=(--notes "Rebuilt the Streamkeep Docker images with the latest upstream FFmpeg build. No Streamkeep code changes since $PREVIOUS.")
+              else
+                  NOTES+=(--notes-start-tag "$PREVIOUS")
+              fi
+          fi
+
           gh release create "$VERSION" \
             --repo "$GITHUB_REPOSITORY" \
             --title "$VERSION" \
-            --notes $'## What\'s changed\n\nAutomated build of the Streamkeep Docker images.' \
+            "${NOTES[@]}" \
             --verify-tag
