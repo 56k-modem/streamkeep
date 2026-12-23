@@ -101,7 +101,7 @@ Poster images are 4K (3840×2160) so they look sharp at any display size. Episod
 
 - Docker and Docker Compose
 - A Twitch OAuth token (for authenticated stream access)
-- A Gotify application token (optional, for recording notifications)
+- A reachable VictoriaLogs JSON line endpoint (optional, for recording notifications)
 
 ### Configuration
 
@@ -109,8 +109,7 @@ Copy `.env.example` to `.env` and fill in the values:
 
 ```env
 TWITCH_OAUTH=oauth:your_token_here
-GOTIFY_URL=http://192.168.88.7:8477/message
-GOTIFY_APP_TOKEN=your-gotify-application-token
+VICTORIALOGS_URL=http://192.168.88.7:9428/insert/jsonline?_stream_fields=application,platform
 VOD_DIR=/path/to/recordings
 CONTACT_SHEETS_DIR=/path/to/contact-sheets
 ```
@@ -162,13 +161,28 @@ Locally built images use separate development tags.
 
 ## Recording Notifications
 
-Create a `Streamkeep` application in Gotify and set its application token as
-`GOTIFY_APP_TOKEN` in the server's `.env`. Set `GOTIFY_URL` to the full
-`/message` endpoint reachable from both recorder containers. Leave both settings
-empty to disable notifications.
+Set `VICTORIALOGS_URL` in `.env` to the full ingestion URL shown above.
+Leave it empty or unset to disable delivery. Each recorder posts one JSON line
+when Streamlink opens the stream and another after it successfully renames a
+nonempty VOD. Start delivery runs in the background. Each request times out
+after five seconds. Failures produce a warning and recording continues without retries.
 
-Streamkeep sends a message when Twitch or Kick capture opens and another after
-the VOD is finalized. Delivery failures are logged and recording continues.
+Each event contains `application` (`streamkeep`), `platform` (`twitch` or `kick`),
+`streamer` (`paymoneywubby`), `event` (`recording_started` or `recording_finished`),
+`recording_id` (the same full UUID for both events), and `_msg` (a short description).
+VictoriaLogs assigns the ingestion time. Keep only `application` and `platform`
+in `_stream_fields` so you can search by UUID without creating a stream per recording.
+
+Try these LogsQL queries in VMUI, one at a time.
+
+```text
+application:streamkeep
+application:streamkeep platform:twitch
+application:streamkeep platform:kick
+application:streamkeep event:recording_started
+application:streamkeep event:recording_finished
+_time:24h application:streamkeep
+```
 
 ## Project Structure
 
@@ -179,6 +193,7 @@ the VOD is finalized. Delivery failures are logged and recording continues.
 ├── streamlinkcmd-twitch.sh     # Twitch recording logic
 ├── streamlinkcmd-kick.sh       # Kick recording logic
 ├── streamlinkcmd-test.sh       # Test recording utility
+├── victorialogs-notify.sh     # Optional recording event delivery
 ├── manual-vcsi.sh              # Manually trigger post-processing
 ├── manual-rsync.sh             # Manually sync files
 ├── caddy/

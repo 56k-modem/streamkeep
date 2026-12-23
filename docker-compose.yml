@@ -13,8 +13,7 @@ services:
     environment:
       - TZ=Europe/Budapest
       - TWITCH_OAUTH
-      - GOTIFY_URL
-      - GOTIFY_APP_TOKEN
+      - VICTORIALOGS_URL
     volumes:
       - ${VOD_DIR}:/wubby
     restart: unless-stopped
@@ -36,8 +35,7 @@ services:
     user: "${PUID:?Set PUID in .env}:${PGID:?Set PGID in .env}"
     environment:
       - TZ=Europe/Budapest
-      - GOTIFY_URL
-      - GOTIFY_APP_TOKEN
+      - VICTORIALOGS_URL
     volumes:
       - ${VOD_DIR}:/wubby
     restart: unless-stopped
