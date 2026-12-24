@@ -18,18 +18,43 @@ done
 
 mkdir -p "$JPG_FOLDER/mobile" "$JPG_FOLDER/desktop"
 
+# Serialize startup, watcher and manual passes on the shared output directory.
+exec 9<"$JPG_FOLDER"
+echo "[vcsi] waiting for processing lock"
+flock -x 9
 echo "[vcsi] $(date '+%F %T')  pass started"
 
-###############################################################################
-# Step 0 – purge stale JPEGs
-# A JPEG is "stale" when its video file has been modified *after* the JPEG.
-###############################################################################
+# Freeze eligibility before generating anything. A recording that finishes
+# mid-pass must wait for the next pass, including the Jellyfin move.
+shopt -s nullglob
+eligible() {
+    local path=$1
+    [[ -f "$path" && ! -e "${path%.mp4}.recording" ]] || return 1
+    # Recorder staging names exist briefly before marker creation and after
+    # marker removal. Published Twitch and Kick names use only eight hex digits.
+    [[ ! ${path##*/} =~ ^(twitch|kick)-[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}\.mp4$ ]]
+}
+
+completed=()
+while IFS= read -r -d '' mp4; do
+    if eligible "$mp4"; then
+        completed+=("$mp4")
+    fi
+done < <(find "$TS_FOLDER" -maxdepth 1 -name "*.mp4" -printf '%T@ %p\0' | sort -zn | cut -z -d ' ' -f 2-)
+
+videos=("${completed[@]}")
+if $RESCAN; then
+    for mp4 in "$SHOW_DIR"/Season*/*.mp4; do
+        if eligible "$mp4"; then
+            videos+=("$mp4")
+        fi
+    done
+fi
+
 _purge_stale_sheets() {
-    local dir="$1"
     local vid_path base jpg_path sheet_dir
-    shopt -s nullglob
-    for vid_path in "$dir"/*.mp4; do
-        base="$(basename "$vid_path")"
+    for vid_path in "${videos[@]}"; do
+        base="${vid_path##*/}"
         for sheet_dir in "$JPG_FOLDER/mobile" "$JPG_FOLDER/desktop"; do
             jpg_path="$sheet_dir/$base.jpg"
             if [ -f "$jpg_path" ] && [ "$vid_path" -nt "$jpg_path" ]; then
@@ -40,20 +65,16 @@ _purge_stale_sheets() {
     done
 }
 
-_purge_stale_sheets "$TS_FOLDER"
-if $RESCAN; then
-    for sdir in "$SHOW_DIR"/Season*/; do
-        [ -d "$sdir" ] && _purge_stale_sheets "$sdir"
-    done
-fi
+_purge_stale_sheets
 
 ###############################################################################
 # Step 1 – generate sheets; skip any JPEGs that still exist
 ###############################################################################
 _generate_sheets() {
-    local dir="$1"
-    local variant width grid
-    for variant in mobile desktop; do
+    local vid_path variant width grid
+    for vid_path in "${videos[@]}"; do
+      for variant in mobile desktop; do
+        [[ -f "$JPG_FOLDER/$variant/${vid_path##*/}.jpg" ]] && continue
         if [ "$variant" = mobile ]; then
             width=1500
             grid=3x7
@@ -61,7 +82,7 @@ _generate_sheets() {
             width=1800
             grid=5x6
         fi
-        vcsi "$dir" --no-overwrite \
+        vcsi "$vid_path" --no-overwrite \
              -t -T sw -w "$width" -g "$grid" \
              --background-color 000000 \
              --metadata-font "$FONT_PATH" \
@@ -72,15 +93,11 @@ _generate_sheets() {
              --ignore-errors \
              --exclude-extensions jpg \
              -o "$JPG_FOLDER/$variant"
+      done
     done
 }
 
-_generate_sheets "$TS_FOLDER"
-if $RESCAN; then
-    for sdir in "$SHOW_DIR"/Season*/; do
-        [ -d "$sdir" ] && _generate_sheets "$sdir"
-    done
-fi
+_generate_sheets
 
 echo "[vcsi] $(date '+%F %T') for jellyfin pass started"
 
@@ -91,9 +108,9 @@ sleep 2
 # Output: VOD_filename.mp4 -> VOD_filename.jpg (alongside the .mp4)
 ###############################################################################
 _generate_posters() {
-    local dir="$1"
-    shopt -s nullglob
-    for vid_path in "$dir"/*.mp4; do
+    local dir vid_path base poster_path gen_path
+    for vid_path in "${videos[@]}"; do
+        dir="${vid_path%/*}"
         base="$(basename "$vid_path")"        # e.g. VOD_filename.mp4
         poster_path="$dir/${base%.mp4}.jpg"   # e.g. VOD_filename.jpg
         gen_path="$dir/$base.jpg"             # e.g. VOD_filename.mp4.jpg (vcsi default)
@@ -131,12 +148,7 @@ _generate_posters() {
     done
 }
 
-_generate_posters "$TS_FOLDER"
-if $RESCAN; then
-    for sdir in "$SHOW_DIR"/Season*/; do
-        [ -d "$sdir" ] && _generate_posters "$sdir"
-    done
-fi
+_generate_posters
 
 ###############################################################################
 # Step 2 – prune orphaned JPEGs (videos deleted or moved)
@@ -169,14 +181,9 @@ echo "[vcsi] $(date '+%F %T') moving completed VODs to Season folders..."
 
 # Move each completed mp4 (and its .jpg poster) from the input root to its respective Season DIR,
 # sorted by modification time so multiple new VODs are numbered chronologically.
-while IFS= read -r -d '' mp4; do
-    [ -f "$mp4" ] || continue
+for mp4 in "${completed[@]}"; do
+    eligible "$mp4" || continue
     base=$(basename "$mp4" .mp4)
-    # Skip if the recording sentinel still exists (stream still in progress)
-    if [ -f "$TS_FOLDER/${base}.recording" ]; then
-        echo "[vcsi] skipping ${base}.mp4 (recording still in progress)"
-        continue
-    fi
 
     # Derive date from the file itself to ensure correct chronological sorting
     # and handle streams that cross midnight or are processed in batches.
@@ -207,12 +214,13 @@ while IFS= read -r -d '' mp4; do
             echo "[vcsi] renamed sheet $sheet -> $sheet_dir/${new_name}.mp4.jpg"
         fi
     done
-done < <(find "$TS_FOLDER" -maxdepth 1 -name "*.mp4" -printf '%T@ %p\0' | sort -zn | cut -z -d ' ' -f 2-)
+done
 
 echo "[vcsi] $(date '+%F %T') VOD move finished"
 
 echo "[vcsi] $(date '+%F %T')  pass finished"
 
+exec 9<&-
 if $STAY_ALIVE; then
     echo "[vcsi] Entering stay-alive mode..."
     exec sleep infinity

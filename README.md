@@ -72,6 +72,14 @@ Height depends on the video's aspect ratio and the existing metadata layout. Bot
 
 Existing root-level contact sheets are retained and do not prevent either new version from being generated. Existing mobile and desktop sheets are skipped independently unless the VOD is newer. Run `./manual-vcsi.sh` to generate both formats for historical VODs in Jellyfin Season directories.
 
+### Post-processing recovery
+
+On startup and after a Docker event disconnect, `vcsi-trigger` checks for running recorders, resumes log monitoring and requests a scan of the VOD directory. It waits five seconds between connection attempts. If `vcsi` is unavailable or the command fails, retries continue at 5, 10, 20, 40 and then 60 second intervals. Check `docker compose logs -f vcsi-trigger` for failures and recovery.
+
+Recorder exits during a scan queue another pass. Completed MP4s in the input root survive trigger restarts and are picked up by the next scan. Files with a matching `.recording` marker and full-UUID Twitch or Kick staging names are skipped. A recording that finishes during a pass is eligible on the next one.
+
+Deploy both the trigger and VCSI images together. Startup, automatic and manual passes use `flock` on the contact-sheet directory, so the filesystem must support directory locking. Run `bash tests/postproc.sh` on Linux to test recovery with simulated Docker and media commands.
+
 ## Jellyfin Integration
 
 Recordings are organized as a TV show library:
