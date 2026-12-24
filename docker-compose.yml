@@ -1,5 +1,8 @@
 services:
   streamlink-twitch:
+    depends_on:
+      vcsi-trigger:
+        condition: service_started
     image: ghcr.io/56k-modem/streamkeep:YYYY.MM.DD.N
     container_name: streamlink-twitch
     command: ["/bin/bash","./streamlinkcmd-twitch.sh"]
@@ -23,6 +26,9 @@ services:
         max-size: "100m"
         max-file: "5"
   streamlink-kick:
+    depends_on:
+      vcsi-trigger:
+        condition: service_started
     image: ghcr.io/56k-modem/streamkeep:YYYY.MM.DD.N
     container_name: streamlink-kick
     command: ["/bin/bash","./streamlinkcmd-kick.sh"]
@@ -95,6 +101,9 @@ services:
         max-size: "100m"
         max-file: "5"
   vcsi-trigger:
+    depends_on:
+      vcsi:
+        condition: service_started
     image: ghcr.io/56k-modem/postproc-trigger:YYYY.MM.DD.N
     container_name: vcsi-trigger
     restart: unless-stopped

@@ -72,6 +72,12 @@ Height depends on the video's aspect ratio and the existing metadata layout. Bot
 
 Existing root-level contact sheets are retained and do not prevent either new version from being generated. Existing mobile and desktop sheets are skipped independently unless the VOD is newer. Run `./manual-vcsi.sh` to generate both formats for historical VODs in Jellyfin Season directories.
 
+### Startup order
+
+On a clean `docker compose up`, Compose starts `vcsi`, then `vcsi-trigger`, then allows both recorders to start in parallel. Starting either recorder through Compose also starts its dependencies. `contact-sheets` and the `streamlink-test` smoke test can each run independently.
+
+`service_started` waits for container startup. Recording can begin while VCSI scans existing files or the trigger connects to Docker. The trigger replays events from before recorder discovery and retries failed scans. Docker Engine restarts and individual container updates through WUD may bypass Compose ordering.
+
 ### Post-processing recovery
 
 On startup and after a Docker event disconnect, `vcsi-trigger` checks for running recorders, resumes log monitoring and requests a scan of the VOD directory. It waits five seconds between connection attempts. If `vcsi` is unavailable or the command fails, retries continue at 5, 10, 20, 40 and then 60 second intervals. Check `docker compose logs -f vcsi-trigger` for failures and recovery.
